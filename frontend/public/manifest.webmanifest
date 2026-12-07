@@ -1,0 +1,24 @@
+{
+  "name": "JellyWrap Web",
+  "short_name": "JellyWrap",
+  "description": "Privacy-first, client-side Jellyfin music analytics & Wrapped web app.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#07070a",
+  "theme_color": "#7c3aed",
+  "icons": [
+    {
+      "src": "./apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

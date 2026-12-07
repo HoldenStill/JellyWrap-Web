@@ -36,13 +36,22 @@ A 100% client-side, privacy-first **Jellyfin Music Analytics & "Wrapped"** web a
    - Sign in with an Admin account or an Admin API key.
 
 > **Using an `http://` local LAN Jellyfin URL?**  
-> Modern browsers block requests from `https://` pages (like GitHub Pages) to `http://` LAN IPs (Mixed Content). Use Option 2 below to run locally, or self-host [HoldenStill/JellyWrap](https://github.com/HoldenStill/JellyWrap) via Docker.
+> Modern browsers block requests from `https://` pages (like GitHub Pages) to `http://` LAN IPs (Mixed Content). Use Option 2 below (the one-click portable binary), or self-host [HoldenStill/JellyWrap](https://github.com/HoldenStill/JellyWrap) via Docker.
+
+*(Tip: On Chromium/Edge, you can also click **Install JellyWrap** in the address bar on the hosted site to use it as a standalone **PWA** window.)*
 
 ---
 
-### Option 2: Run Locally (Supports `http://` Local LAN Servers)
+### Option 2: One-Click Portable Launcher (Supports `http://` Local LAN Servers)
 
-**Prerequisites:** Node.js 20+ and npm.
+Download a single portable executable for your OS from **[GitHub Releases](https://github.com/HoldenStill/JellyWrap-Web/releases/latest)** (`jellywrap-web-windows-amd64.exe`, `jellywrap-web-linux-amd64`, `jellywrap-web-darwin-arm64`, or `jellywrap-web-darwin-amd64`):
+
+1. Run the downloaded executable (no Node.js, Python, or Docker required—everything is embedded).
+2. It starts a local server on `http://127.0.0.1:5173` and automatically opens your default browser.
+3. Connect to any `http://` or `https://` Jellyfin server on your network.
+
+<details>
+<summary>Or run from source with Node.js 20+</summary>
 
 ```bash
 git clone https://github.com/HoldenStill/JellyWrap-Web.git
@@ -51,14 +60,7 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite (e.g., `http://localhost:5173`) and connect to your `http://` or `https://` Jellyfin server.
-
-To serve a production build locally:
-
-```bash
-npm run build
-npm run preview
-```
+</details>
 
 ---
 

@@ -27,3 +27,6 @@ data/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Portable launcher embedded dist
+launcher/dist/

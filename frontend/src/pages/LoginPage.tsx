@@ -113,7 +113,16 @@ export function LoginPage({ onLogin }: Props) {
               <p>
                 Browsers block requests from HTTPS pages (like GitHub Pages) to local{" "}
                 <code>http://</code> LAN addresses. Use your <code>https://</code> reverse-proxy
-                URL, run the static release locally, or self-host the full Docker stack from{" "}
+                URL, download the{" "}
+                <a
+                  href="https://github.com/HoldenStill/JellyWrap-Web/releases/latest"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline text-amber-100 hover:text-white"
+                >
+                  one-click portable launcher
+                </a>
+                , or self-host the full Docker stack from{" "}
                 <a
                   href="https://github.com/HoldenStill/JellyWrap"
                   target="_blank"
@@ -252,16 +261,26 @@ export function LoginPage({ onLogin }: Props) {
             <strong>at least 1 year (or Forever)</strong> instead of the 3-month default.
           </p>
           <p className="text-zinc-500">
-            Want multi-user Partner Blend, Last.fm import, or HTTP LAN support?{" "}
+            <strong>App &amp; Local Options:</strong> Install as a standalone{" "}
+            <strong>PWA</strong> from your browser&apos;s address bar, download the{" "}
+            <a
+              href="https://github.com/HoldenStill/JellyWrap-Web/releases/latest"
+              target="_blank"
+              rel="noreferrer"
+              className="underline text-zinc-300 hover:text-white"
+            >
+              one-click portable binary
+            </a>{" "}
+            for <code>http://</code> LAN servers, or{" "}
             <a
               href="https://github.com/HoldenStill/JellyWrap"
               target="_blank"
               rel="noreferrer"
               className="underline text-zinc-300 hover:text-white"
             >
-              Self-host JellyWrap via Docker
-            </a>
-            .
+              self-host via Docker
+            </a>{" "}
+            for Partner Blend &amp; Last.fm import.
           </p>
         </div>
       </div>
