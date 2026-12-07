@@ -248,12 +248,8 @@ export function clearArtworkCache(): void {
 
 export function getAudioStreamUrl(creds: SessionCredentials, itemId: string): string {
   const params = new URLSearchParams({
-    UserId: creds.userId,
+    static: "true",
     api_key: creds.token,
-    Container: "opus,webm|opus,mp3,aac,m4a|aac,flac,wav",
-    TranscodingContainer: "ts",
-    TranscodingProtocol: "hls",
-    AudioCodec: "aac",
   });
-  return `${creds.serverUrl}/Audio/${encodeURIComponent(itemId)}/universal?${params.toString()}`;
+  return `${creds.serverUrl}/Audio/${encodeURIComponent(itemId)}/stream?${params.toString()}`;
 }

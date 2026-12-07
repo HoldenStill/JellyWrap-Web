@@ -183,7 +183,7 @@ export function computeOverview(
       longest_streak: 0,
       current_streak: 0,
       discovery_rate: 0,
-      new_artists: artistIds.size,
+      new_artists: 0,
     };
   }
 
@@ -229,7 +229,7 @@ export function computeOverview(
     current_streak: streaks.current,
     discovery_rate:
       uniqueArtists.size > 0
-        ? Math.round((newArtists / uniqueArtists.size) * 100) / 100
+        ? Math.round((newArtists / uniqueArtists.size) * 1000) / 10
         : 0,
     new_artists: newArtists,
   };
@@ -596,9 +596,9 @@ export function buildWrappedPayload(
   const { trackMap, artistMap } = buildMaps(dataset);
 
   const overview = computeOverview(dataset, timezone, minPlaySec, q);
-  const topArtists = computeTopItems(dataset, minPlaySec, "artists", "minutes", q, 10) as TopArtist[];
-  const topTracks = computeTopItems(dataset, minPlaySec, "tracks", "plays", q, 10) as TopTrack[];
-  const topAlbums = computeTopItems(dataset, minPlaySec, "albums", "minutes", q, 10) as TopAlbum[];
+  const topArtists = computeTopItems(dataset, minPlaySec, "artists", "minutes", q, 5) as TopArtist[];
+  const topTracks = computeTopItems(dataset, minPlaySec, "tracks", "plays", q, 5) as TopTrack[];
+  const topAlbums = computeTopItems(dataset, minPlaySec, "albums", "minutes", q, 5) as TopAlbum[];
   const heatmap = computeHeatmap(dataset, timezone, minPlaySec, q);
   const vibes = computeVibes(dataset, timezone, minPlaySec, q);
 

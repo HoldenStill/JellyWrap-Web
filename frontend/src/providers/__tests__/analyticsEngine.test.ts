@@ -85,6 +85,7 @@ describe("analyticsEngine", () => {
     expect(ov.unique_artists).toBe(1);
     expect(ov.active_days).toBe(2);
     expect(ov.longest_streak).toBe(2);
+    expect(ov.discovery_rate).toBe(100);
   });
 
   it("computes top artists and heatmap", () => {

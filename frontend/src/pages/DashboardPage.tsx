@@ -113,8 +113,8 @@ export function DashboardPage() {
           <strong>Native Jellyfin Mode:</strong>{" "}
           {syncMeta.playbackReportingMessage ||
             "Playback Reporting is unavailable for this account."}{" "}
-          Top Artists, Tracks, Albums, and Wrapped work normally, while time-of-day heatmaps,
-          streaks, and device breakdowns require an Admin account or revocable API key with{" "}
+          Top Artists, Tracks, Albums, and Wrapped work normally, while discovery rates,
+          time-of-day heatmaps, streaks, and device breakdowns require an Admin account or revocable API key with{" "}
           <strong>Playback Reporting</strong> (retention recommended: <strong>1+ year or Forever</strong>).
         </div>
       )}
