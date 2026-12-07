@@ -22,7 +22,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { WrappedPayload } from "../api";
+import { api, WrappedPayload } from "../api";
 import { ArtImage } from "./ArtImage";
 
 interface Props {
@@ -268,7 +268,7 @@ export function WrappedDeck({ data, onClose }: Props) {
   }, [previewVolume, muted]);
 
   const toggleTrackPreview = useCallback(
-    (trackId: number) => {
+    async (trackId: number) => {
       setAudioError(null);
       const audio = audioRef.current;
       if (!audio) return;
@@ -280,10 +280,18 @@ export function WrappedDeck({ data, onClose }: Props) {
         return;
       }
 
-      audio.src = `api/audio/${trackId}/preview`;
+      setAudioLoadingId(trackId);
+      const url = await api.getAudioStreamUrlByTrackId(trackId).catch(() => null);
+      if (!url) {
+        setPlayingTrackId(null);
+        setAudioLoadingId(null);
+        setAudioError("Preview unavailable for this track.");
+        return;
+      }
+
+      audio.src = url;
       audio.volume = muted ? 0 : previewVolume;
       setPlayingTrackId(trackId);
-      setAudioLoadingId(trackId);
       audio.play().catch(() => {
         setPlayingTrackId(null);
         setAudioLoadingId(null);
@@ -486,7 +494,7 @@ export function WrappedDeck({ data, onClose }: Props) {
       {/* Full-Viewport Desktop Ambient Backdrop */}
       {activeArtKey && (
         <div className="hidden md:block absolute inset-0 pointer-events-none overflow-hidden opacity-30 blur-3xl scale-125">
-          <img src={`api/art/${activeArtKey}`} alt="" className="w-full h-full object-cover" />
+          <ArtImage cacheKey={activeArtKey} alt="" className="w-full h-full object-cover" />
         </div>
       )}
 

@@ -1,3 +1,41 @@
+import { tagArtistsWithAi } from "./providers/ai";
+import {
+  buildWrappedPayload,
+  computeArtistDetail,
+  computeDevices,
+  computeHeatmap,
+  computeOverview,
+  computeTopItems,
+  computeVibes,
+} from "./providers/analyticsEngine";
+import {
+  authenticateByName,
+  authenticateWithApiKey,
+  getStoredSession,
+  JellyfinUserSummary,
+  logoutSession,
+} from "./providers/jellyfinAuth";
+import {
+  clearArtworkCache,
+  fetchArtworkBlobUrl,
+  getAudioStreamUrl as buildAudioUrl,
+} from "./providers/jellyfinClient";
+import {
+  clearDataset,
+  exportDatasetJson,
+  loadAiSettings,
+  loadDataset,
+  loadPreferences,
+  makeScopeKey,
+  parseImportedDatasetJson,
+  saveAiSettings,
+  saveDataset,
+  savePreferences,
+  UserLibraryDataset,
+} from "./providers/localDb";
+import { syncFromJellyfin } from "./providers/syncService";
+import type { AiSettings, SessionCredentials, SyncMetadata } from "./providers/types";
+
 export interface UserProfile {
   user_id: string;
   username: string;
@@ -82,29 +120,6 @@ export interface DeviceStat {
   minutes: number;
 }
 
-export interface LastfmPreview {
-  total_parsed: number;
-  new_plays: number;
-  duplicates: number;
-  orphan_reconciled: number;
-  committed: boolean;
-}
-
-export interface AdminStatus {
-  sync_state: Record<string, string>;
-  user_count: number;
-  play_count: number;
-  untagged_artists: number;
-  openrouter_configured: boolean;
-}
-
-export interface CopyTemplate {
-  template_key: string;
-  headline: string;
-  subtext: string;
-  generated_at: string;
-}
-
 export interface WrappedPayload {
   period_key: string;
   username: string;
@@ -126,116 +141,216 @@ export interface WrappedPayload {
   copy: Record<string, { headline: string; subtext: string }>;
 }
 
-export interface BlendPartner {
-  user_id: string;
-  username: string;
-  display_name: string;
+async function requireContext(): Promise<{
+  creds: SessionCredentials;
+  scopeKey: string;
+  dataset: UserLibraryDataset;
+  prefs: { timezone: string; min_play_sec: number };
+}> {
+  const creds = getStoredSession();
+  if (!creds) throw new Error("Not authenticated");
+  const scopeKey = makeScopeKey(creds.serverUrl, creds.userId);
+  const [dataset, prefs] = await Promise.all([
+    loadDataset(scopeKey),
+    loadPreferences(scopeKey),
+  ]);
+  return { creds, scopeKey, dataset, prefs };
 }
 
-export interface BlendPayload {
-  partner: BlendPartner;
-  compatibility_score: number;
-  shared_artists: {
-    id: number;
-    name: string;
-    art_cache_key: string | null;
-    user_plays: number;
-    user_minutes: number;
-    partner_plays: number;
-    partner_minutes: number;
-    first_listener: "you" | "partner";
-  }[];
-  shared_tracks: {
-    id: number;
-    title: string;
-    album_name: string;
-    art_cache_key: string | null;
-    artist_name: string;
-    user_plays: number;
-    partner_plays: number;
-    first_listener: "you" | "partner";
-  }[];
-  vibes: {
-    you: { avg_energy: number; avg_valence: number; top_moods: string[] };
-    partner: { avg_energy: number; avg_valence: number; top_moods: string[] };
+function toUserProfile(
+  creds: SessionCredentials,
+  prefs: { timezone: string; min_play_sec: number }
+): UserProfile {
+  return {
+    user_id: creds.userId,
+    username: creds.username,
+    display_name: creds.displayName,
+    is_admin: creds.isAdmin,
+    timezone: prefs.timezone,
+    min_play_sec: prefs.min_play_sec,
+    allow_shared_blend: false,
+    last_login_at: creds.lastLoginAt,
   };
-  hourly_overlap: { hour: number; you_pct: number; partner_pct: number }[];
-}
-
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const cleanPath = path.startsWith("/") ? path.slice(1) : path;
-  const res = await fetch(cleanPath, {
-    credentials: "include",
-    ...init,
-    headers: {
-      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      ...(init?.headers || {}),
-    },
-  });
-  if (!res.ok) {
-    const text = await res.text();
-    let msg = res.statusText;
-    try {
-      const parsed = JSON.parse(text);
-      msg = parsed.detail || msg;
-    } catch {
-      if (text) msg = text;
-    }
-    throw new Error(msg);
-  }
-  return (await res.json()) as T;
 }
 
 export const api = {
-  me: () => apiFetch<UserProfile>("/api/auth/me"),
-  login: (username: string, password: string) =>
-    apiFetch<UserProfile>("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ username, password }),
-    }),
-  logout: () => apiFetch<{ status: string }>("/api/auth/logout", { method: "POST" }),
-  updatePreferences: (prefs: Partial<Pick<UserProfile, "timezone" | "min_play_sec" | "allow_shared_blend">>) =>
-    apiFetch("/api/users/me/preferences", {
-      method: "PATCH",
-      body: JSON.stringify(prefs),
-    }),
-  overview: (q: string) => apiFetch<OverviewStats>(`/api/analytics/overview?${q}`),
-  top: <T>(kind: "artists" | "albums" | "tracks", sort: "minutes" | "plays", q: string) =>
-    apiFetch<{ items: T[] }>(`/api/analytics/top?kind=${kind}&sort=${sort}&limit=20&${q}`),
-  artistDetail: (id: number) => apiFetch<ArtistDetail>(`/api/analytics/artist/${id}`),
-  heatmap: (q: string) => apiFetch<{ matrix: number[][] }>(`/api/analytics/heatmap?${q}`),
-  vibes: (q: string) => apiFetch<VibeData>(`/api/analytics/vibes?${q}`),
-  devices: (q: string) => apiFetch<{ devices: DeviceStat[] }>(`/api/analytics/devices?${q}`),
-  previewLastfm: (file: File) => {
-    const fd = new FormData();
-    fd.append("file", file);
-    return apiFetch<LastfmPreview>("/api/imports/lastfm/preview", { method: "POST", body: fd });
+  me: async (): Promise<UserProfile> => {
+    const creds = getStoredSession();
+    if (!creds) throw new Error("Not authenticated");
+    const prefs = await loadPreferences(makeScopeKey(creds.serverUrl, creds.userId));
+    return toUserProfile(creds, prefs);
   },
-  commitLastfm: (file: File) => {
-    const fd = new FormData();
-    fd.append("file", file);
-    return apiFetch<LastfmPreview>("/api/imports/lastfm/commit", { method: "POST", body: fd });
+
+  loginWithServer: async (
+    serverUrl: string,
+    username: string,
+    password: string,
+    remember: boolean
+  ): Promise<UserProfile> => {
+    const creds = await authenticateByName(serverUrl, username, password, remember);
+    const scopeKey = makeScopeKey(creds.serverUrl, creds.userId);
+    await syncFromJellyfin(creds);
+    const prefs = await loadPreferences(scopeKey);
+    return toUserProfile(creds, prefs);
   },
-  adminStatus: () => apiFetch<AdminStatus>("/api/admin/status"),
-  adminSync: (full_backfill = false) =>
-    apiFetch<Record<string, unknown>>("/api/admin/sync", {
-      method: "POST",
-      body: JSON.stringify({ full_backfill }),
-    }),
-  adminTagVibes: () => apiFetch<Record<string, unknown>>("/api/admin/vibes/tag", { method: "POST" }),
-  adminCopy: () => apiFetch<{ templates: CopyTemplate[] }>("/api/admin/copy"),
-  adminUpdateCopy: (key: string, headline: string, subtext: string) =>
-    apiFetch<CopyTemplate>(`/api/admin/copy/${key}`, {
-      method: "PUT",
-      body: JSON.stringify({ headline, subtext }),
-    }),
-  listWrapped: () => apiFetch<{ snapshots: { period_key: string; generated_at: string }[] }>("/api/wrapped"),
-  generateWrapped: (period_key: string, start?: string, end?: string) =>
-    apiFetch<WrappedPayload>("/api/wrapped/generate", {
-      method: "POST",
-      body: JSON.stringify({ period_key, start, end }),
-    }),
-  getWrapped: (period_key: string) => apiFetch<WrappedPayload>(`/api/wrapped/${period_key}`),
-  blendPartners: () => apiFetch<{ partners: BlendPartner[] }>("/api/blend/partners"),
-  getBlend: (partnerId: string) => apiFetch<BlendPayload>(`/api/blend/${partnerId}`),
+
+  loginWithApiKey: async (
+    serverUrl: string,
+    apiKey: string,
+    remember: boolean,
+    targetUser?: JellyfinUserSummary
+  ): Promise<UserProfile> => {
+    const creds = await authenticateWithApiKey(serverUrl, apiKey, remember, targetUser);
+    const scopeKey = makeScopeKey(creds.serverUrl, creds.userId);
+    await syncFromJellyfin(creds);
+    const prefs = await loadPreferences(scopeKey);
+    return toUserProfile(creds, prefs);
+  },
+
+  logout: async (): Promise<{ status: string }> => {
+    const creds = getStoredSession();
+    clearArtworkCache();
+    await logoutSession(creds);
+    return { status: "ok" };
+  },
+
+  updatePreferences: async (
+    prefs: Partial<Pick<UserProfile, "timezone" | "min_play_sec" | "allow_shared_blend">>
+  ): Promise<void> => {
+    const { scopeKey, prefs: current } = await requireContext();
+    await savePreferences(scopeKey, {
+      timezone: prefs.timezone ?? current.timezone,
+      min_play_sec: prefs.min_play_sec ?? current.min_play_sec,
+    });
+  },
+
+  syncNow: async (fullRefresh = false): Promise<SyncMetadata> => {
+    const creds = getStoredSession();
+    if (!creds) throw new Error("Not authenticated");
+    const dataset = await syncFromJellyfin(creds, { fullRefresh });
+    return dataset.syncMeta;
+  },
+
+  getSyncMeta: async (): Promise<SyncMetadata> => {
+    const { dataset } = await requireContext();
+    return dataset.syncMeta;
+  },
+
+  overview: async (q: string): Promise<OverviewStats> => {
+    const { dataset, prefs } = await requireContext();
+    return computeOverview(dataset, prefs.timezone, prefs.min_play_sec, q);
+  },
+
+  top: async <T>(
+    kind: "artists" | "albums" | "tracks",
+    sort: "minutes" | "plays",
+    q: string
+  ): Promise<{ items: T[] }> => {
+    const { dataset, prefs } = await requireContext();
+    const items = computeTopItems(dataset, prefs.min_play_sec, kind, sort, q, 20);
+    return { items: items as unknown as T[] };
+  },
+
+  artistDetail: async (id: number): Promise<ArtistDetail> => {
+    const { dataset, prefs } = await requireContext();
+    return computeArtistDetail(dataset, prefs.timezone, prefs.min_play_sec, id);
+  },
+
+  heatmap: async (q: string): Promise<{ matrix: number[][] }> => {
+    const { dataset, prefs } = await requireContext();
+    return { matrix: computeHeatmap(dataset, prefs.timezone, prefs.min_play_sec, q) };
+  },
+
+  vibes: async (q: string): Promise<VibeData> => {
+    const { dataset, prefs } = await requireContext();
+    return computeVibes(dataset, prefs.timezone, prefs.min_play_sec, q);
+  },
+
+  devices: async (q: string): Promise<{ devices: DeviceStat[] }> => {
+    const { dataset, prefs } = await requireContext();
+    return { devices: computeDevices(dataset, prefs.min_play_sec, q) };
+  },
+
+  listWrapped: async (): Promise<{ snapshots: { period_key: string; generated_at: string }[] }> => {
+    const { dataset } = await requireContext();
+    const snapshots = Object.entries(dataset.wrappedSnapshots)
+      .map(([period_key, v]) => ({ period_key, generated_at: v.generated_at }))
+      .sort((a, b) => b.generated_at.localeCompare(a.generated_at));
+    return { snapshots };
+  },
+
+  generateWrapped: async (
+    period_key: string,
+    start?: string,
+    end?: string
+  ): Promise<WrappedPayload> => {
+    const { creds, dataset, prefs } = await requireContext();
+    const payload = buildWrappedPayload(
+      dataset,
+      creds.username,
+      prefs.timezone,
+      prefs.min_play_sec,
+      period_key,
+      start,
+      end
+    );
+    dataset.wrappedSnapshots[period_key] = {
+      payload,
+      generated_at: new Date().toISOString(),
+    };
+    await saveDataset(dataset);
+    return payload;
+  },
+
+  getWrapped: async (period_key: string): Promise<WrappedPayload> => {
+    const { dataset } = await requireContext();
+    const snap = dataset.wrappedSnapshots[period_key];
+    if (!snap) throw new Error(`Wrapped snapshot '${period_key}' not found.`);
+    return snap.payload;
+  },
+
+  getArtUrl: async (cacheKey: string): Promise<string | null> => {
+    const creds = getStoredSession();
+    if (!creds) return null;
+    return fetchArtworkBlobUrl(creds, cacheKey);
+  },
+
+  getAudioStreamUrl: (itemId: string): string | null => {
+    const creds = getStoredSession();
+    if (!creds) return null;
+    return buildAudioUrl(creds, itemId);
+  },
+
+  getAudioStreamUrlByTrackId: async (trackId: number): Promise<string | null> => {
+    const { creds, dataset } = await requireContext();
+    const track = dataset.tracks.find((t) => t.id === trackId);
+    if (!track || track.isOrphaned) return null;
+    return buildAudioUrl(creds, track.jellyfinItemId);
+  },
+
+  exportSnapshot: async (): Promise<string> => {
+    const { dataset } = await requireContext();
+    return exportDatasetJson(dataset);
+  },
+
+  importSnapshot: async (rawJson: string): Promise<void> => {
+    const { scopeKey } = await requireContext();
+    const imported = parseImportedDatasetJson(rawJson, scopeKey);
+    await saveDataset(imported);
+  },
+
+  clearLocalData: async (): Promise<void> => {
+    const { scopeKey } = await requireContext();
+    await clearDataset(scopeKey);
+  },
+
+  getAiSettings: (): Promise<AiSettings> => loadAiSettings(),
+  saveAiSettings: (settings: AiSettings): Promise<void> => saveAiSettings(settings),
+  runAiTagging: async (
+    onProgress?: (msg: string) => void
+  ): Promise<{ taggedCount: number; modelUsed: string }> => {
+    const { dataset } = await requireContext();
+    const settings = await loadAiSettings();
+    return tagArtistsWithAi(dataset, settings, onProgress);
+  },
 };

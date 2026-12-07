@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
-import { BarChart3, Disc3, LogOut, Settings, Shield, Sparkles, Users } from "lucide-react";
+import { BarChart3, Disc3, LogOut, Settings, Sparkles } from "lucide-react";
 import { api, UserProfile, WrappedPayload } from "./api";
 import { WrappedDeck } from "./components/WrappedDeck";
-import { AdminPage } from "./pages/AdminPage";
-import { BlendPage } from "./pages/BlendPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { WrappedPage } from "./pages/WrappedPage";
+import { handleOpenRouterCallback } from "./providers/ai/openrouterPkce";
 
-type View = "dashboard" | "wrapped" | "blend" | "settings" | "admin";
+type View = "dashboard" | "wrapped" | "settings";
 
 export default function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -18,11 +17,18 @@ export default function App() {
   const [autoWrapped, setAutoWrapped] = useState<WrappedPayload | null>(null);
 
   useEffect(() => {
-    api
-      .me()
-      .then(setUser)
-      .catch(() => setUser(null))
-      .finally(() => setChecking(false));
+    handleOpenRouterCallback()
+      .then((connected) => {
+        if (connected) setView("settings");
+      })
+      .catch(() => {})
+      .finally(() => {
+        api
+          .me()
+          .then(setUser)
+          .catch(() => setUser(null))
+          .finally(() => setChecking(false));
+      });
   }, []);
 
   useEffect(() => {
@@ -71,15 +77,11 @@ export default function App() {
     setUser(null);
   }
 
-  const navItems: { key: View; label: string; icon: React.ReactNode; show: boolean }[] = [
-    { key: "dashboard", label: "Dashboard", icon: <BarChart3 className="w-4 h-4" />, show: true },
-    { key: "wrapped", label: "Wrapped", icon: <Sparkles className="w-4 h-4" />, show: true },
-    { key: "blend", label: "Blend", icon: <Users className="w-4 h-4" />, show: true },
-    { key: "settings", label: "Settings", icon: <Settings className="w-4 h-4" />, show: true },
-    { key: "admin", label: "Admin", icon: <Shield className="w-4 h-4" />, show: user.is_admin },
+  const navItems: { key: View; label: string; icon: React.ReactNode }[] = [
+    { key: "dashboard", label: "Dashboard", icon: <BarChart3 className="w-4 h-4" /> },
+    { key: "wrapped", label: "Wrapped", icon: <Sparkles className="w-4 h-4" /> },
+    { key: "settings", label: "Settings", icon: <Settings className="w-4 h-4" /> },
   ];
-
-  const visibleNav = navItems.filter((n) => n.show);
 
   return (
     <div className="min-h-[100dvh] bg-surface-950 text-zinc-100 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-10">
@@ -99,7 +101,7 @@ export default function App() {
           </button>
 
           <nav className="hidden md:flex items-center gap-1 bg-surface-900/90 p-1 rounded-xl border border-white/[0.06]">
-            {visibleNav.map((n) => {
+            {navItems.map((n) => {
               const active = view === n.key;
               return (
                 <button
@@ -139,9 +141,7 @@ export default function App() {
       <main className="max-w-6xl mx-auto px-4 py-5 md:py-7">
         {view === "dashboard" && <DashboardPage />}
         {view === "settings" && <SettingsPage user={user} onUserUpdated={setUser} />}
-        {view === "admin" && user.is_admin && <AdminPage />}
         {view === "wrapped" && <WrappedPage />}
-        {view === "blend" && <BlendPage />}
       </main>
 
       {/* Mobile Bottom Nav */}
@@ -150,7 +150,7 @@ export default function App() {
         className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface-900/95 backdrop-blur-xl border-t border-white/[0.08] pb-[env(safe-area-inset-bottom)]"
       >
         <div className="flex justify-around items-center px-1 py-1.5">
-          {visibleNav.map((n) => {
+          {navItems.map((n) => {
             const active = view === n.key;
             return (
               <button

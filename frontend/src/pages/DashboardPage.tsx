@@ -22,6 +22,7 @@ import {
   TopTrack,
   VibeData,
 } from "../api";
+import type { SyncMetadata } from "../providers/types";
 import { ArtImage } from "../components/ArtImage";
 import { Heatmap } from "../components/Heatmap";
 
@@ -50,6 +51,7 @@ export function DashboardPage() {
   const [vibes, setVibes] = useState<VibeData | null>(null);
   const [devices, setDevices] = useState<DeviceStat[]>([]);
   const [selectedArtist, setSelectedArtist] = useState<ArtistDetail | null>(null);
+  const [syncMeta, setSyncMeta] = useState<SyncMetadata | null>(null);
 
   const queryStr =
     rangeKey === "custom" && customStart && customEnd
@@ -66,8 +68,9 @@ export function DashboardPage() {
       api.heatmap(queryStr),
       api.vibes(queryStr),
       api.devices(queryStr),
+      api.getSyncMeta(),
     ])
-      .then(([ov, ar, al, tr, hm, vb, dv]) => {
+      .then(([ov, ar, al, tr, hm, vb, dv, sm]) => {
         if (!active) return;
         setOverview(ov);
         setArtists(ar.items);
@@ -76,6 +79,7 @@ export function DashboardPage() {
         setMatrix(hm.matrix);
         setVibes(vb);
         setDevices(dv.devices);
+        setSyncMeta(sm);
       })
       .catch(() => {});
     return () => {
@@ -104,6 +108,16 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {syncMeta?.tier === "native_fallback" && (
+        <div className="rounded-2xl bg-amber-950/35 border border-amber-500/25 px-4 py-3 text-xs text-amber-200/90 leading-relaxed">
+          <strong>Native Jellyfin Mode:</strong>{" "}
+          {syncMeta.playbackReportingMessage ||
+            "Playback Reporting is unavailable for this account."}{" "}
+          Top Artists, Tracks, Albums, and Wrapped work normally, while time-of-day heatmaps,
+          streaks, and device breakdowns require an Admin account or revocable API key with{" "}
+          <strong>Playback Reporting</strong> (retention recommended: <strong>1+ year or Forever</strong>).
+        </div>
+      )}
       {/* Range & Sort Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-1 bg-surface-900 p-1 rounded-xl border border-white/[0.07] overflow-x-auto no-scrollbar">
