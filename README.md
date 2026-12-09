@@ -2,6 +2,9 @@
 
 A 100% client-side, privacy-first **Jellyfin Music Analytics & "Wrapped"** web app. Point it at your Jellyfin server URL, sign in directly from your browser, and explore your listening history, heatmaps, and an interactive, shareable Wrapped story deck—with zero backend server and zero third-party data storage.
 
+> [!NOTE]
+> **AI-Built Project Disclaimer:** This project was almost entirely created using **Google Antigravity** agents, with only the ideas and high-level direction coming from [@holdenstill](https://github.com/holdenstill).
+
 > **Looking for multi-user Partner Blend, Last.fm CSV import, background syncing, or HTTP-only LAN Docker hosting?**  
 > Check out the full self-hosted edition: **[HoldenStill/JellyWrap](https://github.com/HoldenStill/JellyWrap)**.
 
